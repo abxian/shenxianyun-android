@@ -90,6 +90,7 @@ class ProxyActivity : BaseActivity<ProxyDesign>() {
                                 states[it.index].now = it.name
                             }
 
+                            design.remember(it.name)
                             design.requestRedrawVisible()
                         }
                         is ProxyDesign.Request.UrlTest -> {

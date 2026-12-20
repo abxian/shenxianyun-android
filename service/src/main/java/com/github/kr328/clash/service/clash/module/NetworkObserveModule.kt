@@ -116,12 +116,14 @@ class NetworkObserveModule(service: Service) : Module<Network>(service) {
         } + (if (entry.value.isAvailable()) 0 else 10)
     }
 
+    private var dnsNetwork: Network? = null
+
+    @Synchronized
     private fun notifyDnsChange() {
-        val dnsList = (networkInfos.asSequence().minByOrNull { networkToInt(it) }?.value?.dnsList
-            ?: emptyList()).map { x -> x.asSocketAddressText(53) }
-        val prevDnsList = curDnsList
-        if (dnsList.isNotEmpty() && prevDnsList != dnsList) {
-            Log.i("notifyDnsChange $prevDnsList -> $dnsList")
+        val selected = networkInfos.entries.filter { it.value.dnsList.isNotEmpty() }.minByOrNull { networkToInt(it) }
+        val dnsList = selected?.value?.dnsList.orEmpty().map { it.asSocketAddressText(53) }
+        if (dnsNetwork != selected?.key || curDnsList != dnsList) {
+            dnsNetwork = selected?.key
             curDnsList = dnsList
             Clash.notifyDnsChanged(dnsList)
         }

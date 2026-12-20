@@ -1,6 +1,12 @@
 package com.github.kr328.clash.design
 
 import android.content.Context
+import android.widget.Button
+import android.widget.EditText
+import android.widget.HorizontalScrollView
+import android.widget.Toast
+import androidx.core.widget.doAfterTextChanged
+import com.github.kr328.clash.design.component.ProxyViewState
 import android.content.res.ColorStateList
 import android.view.View
 import android.view.ViewGroup
@@ -21,7 +27,6 @@ import com.github.kr328.clash.design.util.invalidateChildren
 import com.github.kr328.clash.design.util.layoutInflater
 import com.github.kr328.clash.design.util.resolveThemedColor
 import com.github.kr328.clash.design.util.root
-import com.github.kr328.clash.design.util.swapDataSet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -50,6 +55,7 @@ class ProxyDesign(
         val recyclerView: RecyclerView,
         val adapter: ProxyAdapter,
         var expanded: Boolean,
+        var allNodes: List<ProxyViewState> = emptyList(),
         var urlTesting: Boolean = false,
     )
 
@@ -76,7 +82,8 @@ class ProxyDesign(
         withContext(Dispatchers.Main) {
             sections[position].apply {
                 adapter.selectable = selectable
-                adapter.swapDataSet(adapter::states, states, false)
+                allNodes = states
+                present(this)
                 urlTesting = false
                 recyclerView.invalidateChildren()
             }
@@ -92,6 +99,90 @@ class ProxyDesign(
                 }
             }
         }
+    }
+
+    private val prefs = context.getSharedPreferences("node-display", Context.MODE_PRIVATE)
+    private var single = prefs.getBoolean("single", context.resources.configuration.screenWidthDp < 360)
+    private var sort = prefs.getInt("order", 0).coerceIn(0, 3)
+    private val stars = prefs.getStringSet("stars", emptySet()).orEmpty().toMutableSet()
+    private var search = ""
+    private val orders = listOf("原始顺序", "按延迟", "只看收藏", "最近使用")
+
+    private fun present(section: GroupSection) {
+        val recent = prefs.getString("recent", "").orEmpty().split('\u0000')
+        val matches = section.allNodes.filter { it.proxy.name.contains(search, true) }
+        section.adapter.starred = stars
+        section.adapter.states = when (sort) {
+            1 -> matches.sortedBy { it.proxy.delay.takeIf { ms -> ms in 1..65534 } ?: Int.MAX_VALUE }
+            2 -> matches.filter { it.proxy.name in stars }
+            3 -> matches.filter { it.proxy.name in recent }.sortedBy { recent.indexOf(it.proxy.name) }
+            else -> matches
+        }
+        section.adapter.notifyDataSetChanged()
+    }
+
+    fun remember(name: String) {
+        val recent = prefs.getString("recent", "").orEmpty().split('\u0000')
+        prefs.edit().putString("recent", (listOf(name) + recent).distinct().take(8).joinToString("\u0000")).apply()
+        if (sort == 3) sections.forEach(::present)
+    }
+
+    private fun installTools() {
+        val container = binding.groupsContainer
+        val tools = LinearLayout(context)
+        val input = EditText(context).apply {
+            hint = "搜索节点或地区 · 长按节点收藏"
+            textSize = 14f
+            setSingleLine()
+            doAfterTextChanged {
+                search = it.toString().trim()
+                sections.forEach(::present)
+            }
+        }
+        fun action(label: String, click: Button.() -> Unit) {
+            tools.addView(Button(context).apply {
+                text = label
+                textSize = 13f
+                setOnClickListener { click() }
+            })
+        }
+        action(if (single) "切双列" else "切单列") {
+            single = !single
+            prefs.edit().putBoolean("single", single).apply()
+            text = if (single) "切双列" else "切单列"
+            val scroll = binding.groupsScrollView
+            val before = scroll.scrollY
+            sections.forEach { (it.recyclerView.layoutManager as GridLayoutManager).spanCount = if (single) 1 else 2 }
+            scroll.post { scroll.scrollTo(0, before) }
+        }
+        action(orders[sort]) {
+            sort = (sort + 1) % orders.size
+            text = orders[sort]
+            prefs.edit().putInt("order", sort).apply()
+            sections.forEach(::present)
+            if (sections.all { it.adapter.states.isEmpty() }) {
+                Toast.makeText(context, "暂无匹配节点，再点一次切换排序", Toast.LENGTH_SHORT).show()
+            }
+        }
+        action("当前节点") {
+            input.setText("")
+            sort = 0
+            prefs.edit().putInt("order", 0).apply()
+            (tools.getChildAt(1) as Button).text = orders[0]
+            sections.forEach(::present)
+            val section = sections.getOrNull(activeGroupIndex) ?: return@action
+            val index = section.allNodes.indexOfFirst { it.update(true); it.selected }
+            if (index < 0) return@action
+            section.expanded = true
+            section.recyclerView.visibility = View.VISIBLE
+            refreshGroupHeaders()
+            section.recyclerView.post {
+                val row = section.recyclerView.layoutManager?.findViewByPosition(index)
+                binding.groupsScrollView.smoothScrollTo(0, section.recyclerView.top + (row?.top ?: 0))
+            }
+        }
+        container.addView(input)
+        container.addView(HorizontalScrollView(context).apply { addView(tools) })
     }
 
     init {
@@ -110,6 +201,7 @@ class ProxyDesign(
                 context.resolveThemedColor(com.google.android.material.R.attr.colorOnPrimary)
             )
 
+            installTools()
             val initialPosition = if (simplified) {
                 0
             } else {
@@ -157,6 +249,13 @@ class ProxyDesign(
             requests.trySend(Request.Select(index, proxyName))
         }
 
+        adapter.favorite = { node ->
+            val added = stars.add(node)
+            if (!added) stars.remove(node)
+            prefs.edit().putStringSet("stars", stars.toSet()).apply()
+            sections.forEach(::present)
+            Toast.makeText(context, if (added) "已收藏 $node" else "已取消收藏 $node", Toast.LENGTH_SHORT).show()
+        }
         val recyclerView = RecyclerView(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -164,7 +263,7 @@ class ProxyDesign(
             ).apply {
                 bottomMargin = 8.dp
             }
-            layoutManager = GridLayoutManager(context, 2)
+            layoutManager = GridLayoutManager(context, if (single) 1 else 2)
             isNestedScrollingEnabled = false
             clipToPadding = false
             this.adapter = adapter

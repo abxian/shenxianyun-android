@@ -12,6 +12,8 @@ class ProxyAdapter(
 ) : RecyclerView.Adapter<ProxyAdapter.Holder>() {
     class Holder(val view: ProxyView) : RecyclerView.ViewHolder(view)
 
+    var favorite: ((String) -> Unit)? = null
+    var starred: Set<String> = emptySet()
     var selectable: Boolean = false
     var states: List<ProxyViewState> = emptyList()
 
@@ -24,6 +26,11 @@ class ProxyAdapter(
 
         holder.view.apply {
             state = current
+            contentDescription = current.proxy.name + if (current.proxy.name in starred) "，已收藏" else ""
+            setOnLongClickListener {
+                favorite?.invoke(current.proxy.name)
+                true
+            }
 
             setOnClickListener {
                 clicked(current.proxy.name)

@@ -265,6 +265,15 @@
                     android:textColor="@color/sxy_text_soft"
                     android:visibility="@{activationCode == null || activationExpiresAt == null ? View.GONE : View.VISIBLE}" />
 
+                <Button
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_sxy_action"
+                    android:onClick="@{() -> self.request(Request.OpenNetwork)}"
+                    android:text="网络与 DNS  ·  网站检测"
+                    android:textColor="@color/sxy_purple" />
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
