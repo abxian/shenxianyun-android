@@ -49,7 +49,12 @@ assert 'withTimeout(10_000) { queryUpdateState(code) }' not in s
 assert 'url in AUTHORITATIVE_DISCOVERY_URLS' in resolver
 rotation=resolver[resolver.index('suspend fun rotate()'):]
 assert rotation.index('pickApiBase(tried)') < rotation.index('refresh()') < rotation.index('it in tried')
-assert '(discoveredManagedBases() + ALTERNATE_API_BASE + DEFAULT_API_BASE)' in resolver
+assert '(discoveredManagedBases() + ALTERNATE_API_BASE + DEFAULT_API_BASE + RECOVERY_API_BASE)' in resolver
+assert 'RECOVERY_API_BASE = "https://sxy-api.010199.xyz:5443"' in resolver
+assert 'savedBase in PINNED_API_BASES + LEGACY_EDGE_API_BASE && apiBase() == RECOVERY_API_BASE' in resolver
+assert 'EndpointResolver.trafficApiBase(credentials.apiBase)' in s
+assert 'https://sxy.010199.xyz:5443/sxy/$filename' in resolver
+assert 'DOMAIN-SUFFIX,010199.xyz,DIRECT' in s
 assert 'renewalNeeded' in layout and 'Request.RenewCode' in layout
 assert 'activationCode == null || activationExpiresAt == null ? View.GONE : View.VISIBLE' in layout
 assert '!clashRunning || activationExpiresAt == null' not in layout

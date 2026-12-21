@@ -20,17 +20,19 @@ import java.net.URL
 object EndpointResolver {
     const val DEFAULT_API_BASE = "https://api.sxnn.de:5443"
     internal const val ALTERNATE_API_BASE = "https://sxy-api.52nm.de:5443"
+    private const val RECOVERY_API_BASE = "https://sxy-api.010199.xyz:5443"
     private const val LEGACY_EDGE_API_BASE = "https://sxnn.de"
 
     private val PINNED_API_BASES = listOf(DEFAULT_API_BASE, ALTERNATE_API_BASE)
     const val PINNED_COUNT = 2
 
     private fun allApiBases(): List<String> =
-        (PINNED_API_BASES + cachedBases() + LEGACY_EDGE_API_BASE).distinct()
+        (PINNED_API_BASES + cachedBases() + RECOVERY_API_BASE + LEGACY_EDGE_API_BASE).distinct()
 
     private val AUTHORITATIVE_DISCOVERY_URLS = listOf(
         "https://domains.52nm.de:5443/v1/shenxianyun.json",
         "https://raw.githubusercontent.com/abxian/domain-config/main/manifests/shenxianyun.json",
+        "https://domains.010199.xyz:5443/v1/shenxianyun.json",
         "https://sxy.52nm.de:5443/endpoints.json",
         "https://raw.githubusercontent.com/abxian/shenxianyun-config/main/endpoints.json",
     )
@@ -44,11 +46,17 @@ object EndpointResolver {
             .map(::normalizeBase).filter { it.startsWith("https://") }.toList()
 
     internal fun managedStateAlternates(activeBase: String): List<String> =
-        (discoveredManagedBases() + ALTERNATE_API_BASE + DEFAULT_API_BASE)
-            .distinct().filterNot { it == activeBase }.take(2)
+        (discoveredManagedBases() + ALTERNATE_API_BASE + DEFAULT_API_BASE + RECOVERY_API_BASE)
+            .distinct().filterNot { it == activeBase }.take(3)
+
+    // A direct-routing suffix does not authorize sending device tokens to other hosts.
+    internal fun trafficApiBase(savedBase: String): String =
+        if (savedBase in PINNED_API_BASES + LEGACY_EDGE_API_BASE && apiBase() == RECOVERY_API_BASE)
+            RECOVERY_API_BASE
+        else savedBase
 
     internal fun managedSubscriptionApiBase(savedBase: String): String =
-        apiBase().takeIf { it in PINNED_API_BASES || it in discoveredManagedBases() }
+        apiBase().takeIf { it in PINNED_API_BASES || it == RECOVERY_API_BASE || it in discoveredManagedBases() }
             ?: savedBase
 
     private const val STORE = "jc116_endpoints"
@@ -121,6 +129,7 @@ object EndpointResolver {
         val previous = candidates.toSet()
         refresh()
         discoveredPackage()
+        candidates += "https://sxy.010199.xyz:5443/sxy/$filename"
         candidates += "https://github.com/abxian/shenxianyun-android/releases/download/v$version/shenxianyunall.apk"
         candidates.firstOrNull { it !in previous && isApkReachable(it) }
     }

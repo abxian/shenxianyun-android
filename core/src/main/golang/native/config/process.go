@@ -63,6 +63,7 @@ func patchBackendDirectRule(cfg *config.RawConfig, _ string) error {
 	directRules := []string{
 		"DOMAIN,sub.jc116.com,DIRECT",
 		"DOMAIN-SUFFIX,jc116.com,DIRECT",
+		"DOMAIN-SUFFIX,010199.xyz,DIRECT",
 	}
 	exists := map[string]bool{}
 	for _, rule := range cfg.Rule {

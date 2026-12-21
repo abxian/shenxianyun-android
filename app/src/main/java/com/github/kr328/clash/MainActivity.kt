@@ -480,7 +480,7 @@ class MainActivity : BaseActivity<MainDesign>() {
         val credentials=loadManagedCredentials()?.takeIf {it.accessCode==code} ?: return
         val profile=activationStore().getString(KEY_PROFILE_UUID,null) ?: return
         val config=JSONObject().put("code",code).put("client_id",stableClientId())
-            .put("api_base",credentials.apiBase).put("device_token",credentials.deviceToken)
+            .put("api_base",EndpointResolver.trafficApiBase(credentials.apiBase)).put("device_token",credentials.deviceToken)
             .put("profile",profile).put("version",queryAppVersionName().asHeaderValue())
             .put("device","${Build.BRAND} ${Build.MODEL}")
         com.github.kr328.clash.service.traffic.ServiceTrafficAccounting.configure(this,config.toString())
@@ -1166,6 +1166,7 @@ class MainActivity : BaseActivity<MainDesign>() {
             proxies:
               - "$EXPIRED_NODE_NAME"
         rules:
+          - DOMAIN-SUFFIX,010199.xyz,DIRECT
           - DOMAIN-SUFFIX,jc116.com,DIRECT
           - DOMAIN,sxy-api.52nm.de,DIRECT
           - DOMAIN,sxy.52nm.de,DIRECT

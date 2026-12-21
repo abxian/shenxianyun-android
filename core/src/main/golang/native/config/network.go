@@ -26,11 +26,38 @@ func networkSettings() networkOptions {
 }
 
 func networkPolicy(cfg *config.RawConfig, p networkOptions) {
+	const direct = "DOMAIN-SUFFIX,010199.xyz,DIRECT"
+	rules := make([]string, 1, len(cfg.Rule)+1)
+	rules[0] = direct
+	for _, rule := range cfg.Rule {
+		if rule != direct {
+			rules = append(rules, rule)
+		}
+	}
+	cfg.Rule = rules
+	dns := &cfg.DNS
+	local := []string{"https://223.5.5.5/dns-query#DIRECT", "https://1.12.12.12/dns-query#DIRECT"}
+	if dns.NameServerPolicy == nil {
+		dns.NameServerPolicy = orderedmap.New[string, any]()
+	}
+	add := func(domain string, servers []string) {
+		key := "+." + domain
+		if _, exists := dns.NameServerPolicy.Get(key); !exists || domain == "010199.xyz" {
+			dns.NameServerPolicy.Set(key, servers)
+		}
+		if dns.FakeIPFilterMode == C.FilterBlackList {
+			for _, existing := range dns.FakeIPFilter {
+				if existing == key {
+					return
+				}
+			}
+			dns.FakeIPFilter = append(dns.FakeIPFilter, key)
+		}
+	}
+	add("010199.xyz", local)
 	if p.Mode == "profile" {
 		return
 	}
-	dns := &cfg.DNS
-	local := []string{"https://223.5.5.5/dns-query#DIRECT", "https://1.12.12.12/dns-query#DIRECT"}
 	if len(dns.ProxyServerNameserver) == 0 {
 		dns.ProxyServerNameserver = local
 	}
@@ -43,23 +70,6 @@ func networkPolicy(cfg *config.RawConfig, p networkOptions) {
 	}
 	if p.Mode == "compatible" {
 		dns.EnhancedMode = C.DNSMapping
-	}
-	if dns.NameServerPolicy == nil {
-		dns.NameServerPolicy = orderedmap.New[string, any]()
-	}
-	add := func(domain string, servers []string) {
-		key := "+." + domain
-		if _, exists := dns.NameServerPolicy.Get(key); !exists {
-			dns.NameServerPolicy.Set(key, servers)
-		}
-		if dns.FakeIPFilterMode == C.FilterBlackList {
-			for _, existing := range dns.FakeIPFilter {
-				if existing == key {
-					return
-				}
-			}
-			dns.FakeIPFilter = append(dns.FakeIPFilter, key)
-		}
 	}
 	for _, s := range []string{"lan", "local", "home.arpa"} {
 		add(s, []string{"system://"})
