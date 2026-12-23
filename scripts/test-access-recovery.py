@@ -50,8 +50,10 @@ assert 'url in AUTHORITATIVE_DISCOVERY_URLS' in resolver
 rotation=resolver[resolver.index('suspend fun rotate()'):]
 assert rotation.index('pickApiBase(tried)') < rotation.index('refresh()') < rotation.index('it in tried')
 assert '(discoveredManagedBases() + ALTERNATE_API_BASE + DEFAULT_API_BASE + RECOVERY_API_BASE)' in resolver
-assert 'RECOVERY_API_BASE = "https://sxy-api.010199.xyz:5443"' in resolver
-assert 'savedBase in PINNED_API_BASES + LEGACY_EDGE_API_BASE && apiBase() == RECOVERY_API_BASE' in resolver
+assert 'DEFAULT_API_BASE = "https://sxy-api.010199.xyz:5443"' in resolver
+assert 'savedBase in PINNED_API_BASES + RECOVERY_API_BASE + LEGACY_EDGE_API_BASE' in resolver
+assert 'it == DEFAULT_API_BASE || it == RECOVERY_API_BASE' in resolver
+assert resolver.index('domains.010199.xyz') < resolver.index('domains.52nm.de')
 assert 'EndpointResolver.trafficApiBase(credentials.apiBase)' in s
 assert 'https://sxy.010199.xyz:5443/sxy/$filename' in resolver
 assert 'DOMAIN-SUFFIX,010199.xyz,DIRECT' in s

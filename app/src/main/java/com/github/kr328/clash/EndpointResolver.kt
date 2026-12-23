@@ -18,9 +18,9 @@ import java.net.URL
  * 发现失败 → 用本地缓存；再没有 → 用内置默认。任何一步都不阻塞启动、不抛异常。
  */
 object EndpointResolver {
-    const val DEFAULT_API_BASE = "https://api.sxnn.de:5443"
+    const val DEFAULT_API_BASE = "https://sxy-api.010199.xyz:5443"
     internal const val ALTERNATE_API_BASE = "https://sxy-api.52nm.de:5443"
-    private const val RECOVERY_API_BASE = "https://sxy-api.010199.xyz:5443"
+    private const val RECOVERY_API_BASE = "https://api.sxnn.de:5443"
     private const val LEGACY_EDGE_API_BASE = "https://sxnn.de"
 
     private val PINNED_API_BASES = listOf(DEFAULT_API_BASE, ALTERNATE_API_BASE)
@@ -30,9 +30,10 @@ object EndpointResolver {
         (PINNED_API_BASES + cachedBases() + RECOVERY_API_BASE + LEGACY_EDGE_API_BASE).distinct()
 
     private val AUTHORITATIVE_DISCOVERY_URLS = listOf(
-        "https://domains.52nm.de:5443/v1/shenxianyun.json",
-        "https://raw.githubusercontent.com/abxian/domain-config/main/manifests/shenxianyun.json",
         "https://domains.010199.xyz:5443/v1/shenxianyun.json",
+        "https://raw.githubusercontent.com/abxian/domain-config/main/manifests/shenxianyun.json",
+        "https://domains.52nm.de:5443/v1/shenxianyun.json",
+        "https://sxy.010199.xyz:5443/endpoints.json",
         "https://sxy.52nm.de:5443/endpoints.json",
         "https://raw.githubusercontent.com/abxian/shenxianyun-config/main/endpoints.json",
     )
@@ -51,8 +52,8 @@ object EndpointResolver {
 
     // A direct-routing suffix does not authorize sending device tokens to other hosts.
     internal fun trafficApiBase(savedBase: String): String =
-        if (savedBase in PINNED_API_BASES + LEGACY_EDGE_API_BASE && apiBase() == RECOVERY_API_BASE)
-            RECOVERY_API_BASE
+        if (savedBase in PINNED_API_BASES + RECOVERY_API_BASE + LEGACY_EDGE_API_BASE)
+            apiBase().takeIf { it == DEFAULT_API_BASE || it == RECOVERY_API_BASE } ?: savedBase
         else savedBase
 
     internal fun managedSubscriptionApiBase(savedBase: String): String =
